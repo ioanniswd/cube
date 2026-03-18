@@ -79,6 +79,7 @@ export type MeasureConfig = {
     dimensions: string[];
   };
   aliasMember?: string;
+  primaryTimeDimension?: string;
   meta?: any;
   isVisible: boolean;
   public: boolean;
@@ -97,6 +98,7 @@ export type DimensionConfig = {
   public: boolean;
   primaryKey: boolean;
   aliasMember?: string;
+  facade?: boolean;
   granularities?: GranularityDefinition[];
   order?: 'asc' | 'desc';
   key?: string;
@@ -268,6 +270,7 @@ export class CubeToMetaTransformer implements CompilerInterface {
             public: dimensionVisibility,
             primaryKey: !!extendedDimDef.primaryKey,
             aliasMember: extendedDimDef.aliasMember,
+            facade: extendedDimDef.facade,
             granularities:
               granularitiesObj
                 ? Object.entries(granularitiesObj).map(([gName, gDef]: [string, any]) => ({
@@ -388,6 +391,7 @@ export class CubeToMetaTransformer implements CompilerInterface {
       drillMembers: drillMembersArray,
       drillMembersGrouped,
       aliasMember: extendedMetricDef.aliasMember,
+      primaryTimeDimension: extendedMetricDef.primaryTimeDimensionReference,
       meta: extendedMetricDef.meta
     };
   }

@@ -42,6 +42,7 @@ export type DimensionDefinition = {
   order?: 'asc' | 'desc';
   key?: (...args: any[]) => ToString;
   keyReference?: string;
+  facade?: boolean;
 };
 
 export type TimeShiftDefinition = {
@@ -75,6 +76,8 @@ export type MeasureDefinition = {
   reduceByReferences?: string[];
   addGroupByReferences?: string[];
   timeShiftReferences?: TimeShiftDefinitionReference[];
+  primaryTimeDimension?: (...args: any[]) => ToString;
+  primaryTimeDimensionReference?: string;
   patchedFrom?: { cubeName: string; name: string };
 };
 
@@ -199,8 +202,10 @@ export class CubeEvaluator extends CubeSymbols {
     this.prepareMembers(cube.dimensions, cube, errorReporter);
     this.prepareMembers(cube.segments, cube, errorReporter);
 
+    this.validateFacadeDimensions(cube, errorReporter);
     this.evaluateMultiStageReferences(cube.name, cube.measures);
     this.evaluateMultiStageReferences(cube.name, cube.dimensions);
+    this.evaluatePrimaryTimeDimensionReferences(cube, errorReporter);
 
     this.prepareHierarchies(cube, errorReporter);
     this.prepareFolders(cube, errorReporter);
@@ -511,6 +516,58 @@ export class CubeEvaluator extends CubeSymbols {
               ? { timeDimension: this.evaluateReferences(cubeName, s.timeDimension) }
               : {}),
           }));
+        }
+      }
+    }
+  }
+
+  private validateFacadeDimensions(cube: any, errorReporter: ErrorReporter) {
+    if (!cube.dimensions) {
+      return;
+    }
+
+    const facadeDimensions = Object.keys(cube.dimensions).filter(
+      dimName => cube.dimensions[dimName].facade === true
+    );
+
+    if (facadeDimensions.length > 1) {
+      errorReporter.error(
+        `Cube '${cube.name}' has multiple facade dimensions: ${facadeDimensions.join(', ')}. ` +
+        `Only one facade dimension is allowed per cube.`
+      );
+    }
+  }
+
+  private evaluatePrimaryTimeDimensionReferences(cube: any, errorReporter: ErrorReporter) {
+    if (!cube.measures) {
+      return;
+    }
+
+    // eslint-disable-next-line no-restricted-syntax
+    for (const memberName of Object.keys(cube.measures)) {
+      const member = cube.measures[memberName];
+      if (member.primaryTimeDimension && typeof member.primaryTimeDimension === 'function') {
+        const resolved = this.evaluateReferences(cube.name, member.primaryTimeDimension);
+        cube.measures[memberName].primaryTimeDimensionReference = resolved;
+
+        // Validate that the resolved reference is a time dimension in the same cube
+        const [refCubeName, refDimName] = resolved.split('.');
+        if (refCubeName !== cube.name) {
+          errorReporter.error(
+            `Measure '${cube.name}.${memberName}' references primaryTimeDimension from a different cube: '${resolved}'. ` +
+            `primaryTimeDimension must reference a time dimension in the same cube.`
+          );
+        } else {
+          const dimDef = cube.dimensions?.[refDimName];
+          if (!dimDef) {
+            errorReporter.error(
+              `Measure '${cube.name}.${memberName}' references undefined primaryTimeDimension: '${resolved}'`
+            );
+          } else if (dimDef.type !== 'time') {
+            errorReporter.error(
+              `Measure '${cube.name}.${memberName}' references primaryTimeDimension '${resolved}' which is not a time dimension`
+            );
+          }
         }
       }
     }

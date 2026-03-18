@@ -16,6 +16,7 @@ export const transpiledFieldsPatterns: Array<RegExp> = [
   /sql$/,
   /(sqlTable|sql_table)$/,
   /^measures\.[_a-zA-Z][_a-zA-Z0-9]*\.(drillMemberReferences|drillMembers|drill_members)$/,
+  /^measures\.[_a-zA-Z][_a-zA-Z0-9]*\.(primaryTimeDimension|primary_time_dimension)$/,
   /^measures\.[_a-zA-Z][_a-zA-Z0-9]*\.(orderBy|order_by)\.[0-9]+\.sql$/,
   /^measures\.[_a-zA-Z][_a-zA-Z0-9]*\.(timeShift|time_shift)\.[0-9]+\.(timeDimension|time_dimension)$/,
   /^measures\.[_a-zA-Z][_a-zA-Z0-9]*\.(reduceBy|reduce_by|groupBy|group_by|addGroupBy|add_group_by)$/,

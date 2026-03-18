@@ -28,6 +28,7 @@ export const nonStringFields = new Set([
   'readOnly',
   'prefix',
   'mask',
+  'primaryTimeDimension',
 ]);
 
 const identifierRegex = /^[_a-zA-Z][_a-zA-Z0-9]*$/;
@@ -295,6 +296,11 @@ const BaseDimensionWithoutSubQuery = {
     then: Joi.array().items(Joi.string()),
     otherwise: Joi.forbidden()
   }),
+  facade: Joi.when('type', {
+    is: 'time',
+    then: Joi.boolean().strict(),
+    otherwise: Joi.forbidden()
+  }),
   granularities: Joi.when('type', {
     is: 'time',
     then: Joi.object().pattern(identifierRegex,
@@ -421,6 +427,7 @@ const BaseMeasure = {
   ),
   drillMemberReferences: Joi.func(),
   drillMembers: Joi.func(),
+  primaryTimeDimension: Joi.func(),
   drillFilters: Joi.array().items(
     Joi.object().keys({
       sql: Joi.func().required()

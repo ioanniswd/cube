@@ -1982,4 +1982,106 @@ describe('Cube Validation', () => {
       expect(validationResult.error).toBeFalsy();
     });
   });
+
+  describe('Facade time dimension', () => {
+    it('dimension with facade: true for time type - correct', async () => {
+      const cubeValidator = new CubeValidator(new CubeSymbols());
+      const cube = {
+        name: 'TestCube',
+        sql: () => 'SELECT * FROM test',
+        dimensions: {
+          date: {
+            type: 'time',
+            sql: () => 'created_at',
+            facade: true
+          },
+          createdAt: {
+            type: 'time',
+            sql: () => 'created_at'
+          }
+        },
+        fileName: 'fileName',
+      };
+
+      const validationResult = cubeValidator.validate(cube, new ConsoleErrorReporter());
+      expect(validationResult.error).toBeFalsy();
+    });
+
+    it('dimension with facade: true for non-time type - error', async () => {
+      const cubeValidator = new CubeValidator(new CubeSymbols());
+      const cube = {
+        name: 'TestCube',
+        sql: () => 'SELECT * FROM test',
+        dimensions: {
+          name: {
+            type: 'string',
+            sql: () => 'name',
+            facade: true
+          }
+        },
+        fileName: 'fileName',
+      };
+
+      let errorMessage = '';
+      cubeValidator.validate(cube, {
+        error: (msg: any) => { errorMessage = msg; }
+      } as any);
+
+      expect(errorMessage).toContain('facade');
+    });
+
+    it('measure with primaryTimeDimension referencing time dimension - correct', async () => {
+      const cubeValidator = new CubeValidator(new CubeSymbols());
+      const cube = {
+        name: 'TestCube',
+        sql: () => 'SELECT * FROM test',
+        dimensions: {
+          closedAt: {
+            type: 'time',
+            sql: () => 'closed_at'
+          }
+        },
+        measures: {
+          deals: {
+            type: 'count',
+            sql: () => '1',
+            primaryTimeDimension: (CUBE: any) => CUBE.closedAt
+          }
+        },
+        fileName: 'fileName',
+      };
+
+      const validationResult = cubeValidator.validate(cube, new ConsoleErrorReporter());
+      expect(validationResult.error).toBeFalsy();
+    });
+
+    it('measure with primaryTimeDimension referencing non-time dimension - error', async () => {
+      const cubeValidator = new CubeValidator(new CubeSymbols());
+      const cube = {
+        name: 'TestCube',
+        sql: () => 'SELECT * FROM test',
+        dimensions: {
+          name: {
+            type: 'string',
+            sql: () => 'name'
+          }
+        },
+        measures: {
+          deals: {
+            type: 'count',
+            sql: () => '1',
+            primaryTimeDimension: (CUBE: any) => CUBE.name
+          }
+        },
+        fileName: 'fileName',
+      };
+
+      let errorMessage = '';
+      cubeValidator.validate(cube, {
+        error: (msg: any) => { errorMessage = msg; }
+      } as any);
+
+      expect(errorMessage).toContain('not a time dimension');
+    });
+  });
 });

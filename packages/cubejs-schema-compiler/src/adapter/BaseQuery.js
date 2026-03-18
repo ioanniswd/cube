@@ -327,7 +327,7 @@ export class BaseQuery {
           return undefined;
         }
       }
-      return dimension;
+      return this.resolveFacadeTimeDimension(dimension);
     }).filter(R.identity).map(this.newTimeDimension.bind(this));
     this.allFilters = this.timeDimensions.concat(this.segments).concat(this.filters);
     /**
@@ -732,6 +732,54 @@ export class BaseQuery {
    */
   newTimeDimension(timeDimension) {
     return new BaseTimeDimension(this, timeDimension);
+  }
+
+  /**
+   * Resolve facade time dimension to the appropriate underlying time dimension
+   * based on measure primaryTimeDimension declarations.
+   * @param {Object} timeDimensionOption
+   * @return {Object}
+   */
+  resolveFacadeTimeDimension(timeDimensionOption) {
+    const dimPath = timeDimensionOption.dimension;
+    if (!dimPath) {
+      return timeDimensionOption;
+    }
+
+    const dimDef = this.cubeEvaluator.dimensionByPath(dimPath);
+    if (!dimDef || !dimDef.facade) {
+      return timeDimensionOption;
+    }
+
+    // Collect primaryTimeDimensionReference for all measures in the query
+    const primaryTimeDims = new Set();
+    for (const measurePath of this.options.measures || []) {
+      const measureDef = this.cubeEvaluator.measureByPath(measurePath);
+      if (measureDef?.primaryTimeDimensionReference) {
+        primaryTimeDims.add(measureDef.primaryTimeDimensionReference);
+      } else {
+        // No override — this measure uses the facade dimension's own sql
+        primaryTimeDims.add(null);
+      }
+    }
+
+    const nonNullDims = [...primaryTimeDims].filter(Boolean);
+
+    // If all measures agree on the same primaryTimeDimension, rewrite to that dimension
+    if (nonNullDims.length === 1 && primaryTimeDims.size === 1) {
+      // All measures have the same primaryTimeDimension (and no measure uses facade)
+      return { ...timeDimensionOption, dimension: nonNullDims[0] };
+    }
+
+    // If we have both null and one primaryTimeDimension, still rewrite to that dimension
+    if (nonNullDims.length === 1 && primaryTimeDims.has(null)) {
+      // Some measures use facade, some use the primary — rewrite to primary for grouping
+      return { ...timeDimensionOption, dimension: nonNullDims[0] };
+    }
+
+    // Multiple different primary time dimensions or only nulls — use facade as-is
+    // Phase 2 would handle FILTER (WHERE ...) per measure for conflicting dimensions
+    return timeDimensionOption;
   }
 
   /**
