@@ -40,6 +40,8 @@ export interface ExtendedCubeSymbolDefinition extends CubeSymbolDefinition {
   cumulative?: boolean;
   aggType?: string;
   keyReference?: string;
+  facade?: boolean;
+  primaryTimeDimensionReference?: string;
 }
 
 interface ExtendedCubeDefinition extends CubeDefinitionExtended {

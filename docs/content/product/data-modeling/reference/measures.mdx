@@ -1245,6 +1245,78 @@ cubes:
 
 </CodeTabs>
 
+### `primary_time_dimension`
+
+The `primary_time_dimension` parameter specifies which [time dimension][ref-time-dimensions]
+should be used when querying this measure with a [facade time dimension][ref-facade-dimensions].
+
+When a measure declares a `primary_time_dimension`, it overrides the default time column
+used for filtering and grouping. This is particularly useful when you have multiple measures
+that should logically filter by different time columns but are presented under a single
+generic `date` dimension in the frontend.
+
+<CodeTabs>
+
+```javascript
+cube(`leads`, {
+  sql: `SELECT * FROM leads_table`,
+
+  dimensions: {
+    date: {
+      type: `time`,
+      sql: `${CUBE}.created_at`,
+      facade: true
+    },
+    closedAt: {
+      type: `time`,
+      sql: `${CUBE}.closed_at`
+    },
+  },
+
+  measures: {
+    closedDeals: {
+      type: `count`,
+      primaryTimeDimension: (CUBE) => CUBE.closedAt
+    },
+  },
+})
+```
+
+```yaml
+cubes:
+  - name: leads
+    sql: SELECT * FROM leads_table
+
+    dimensions:
+      - name: date
+        type: time
+        sql: "{CUBE}.created_at"
+        facade: true
+
+      - name: closed_at
+        type: time
+        sql: "{CUBE}.closed_at"
+
+    measures:
+      - name: closed_deals
+        type: count
+        primary_time_dimension: "{CUBE}.closed_at"
+```
+
+</CodeTabs>
+
+The `primary_time_dimension` must reference a [time dimension][ref-time-dimensions] in the
+same cube. When querying with a [facade time dimension][ref-facade-dimensions], Cube will
+automatically rewrite the query to use the dimension specified in `primary_time_dimension`
+instead of the facade dimension's default SQL.
+
+<InfoBox>
+
+The `primary_time_dimension` parameter only has an effect when queries use a facade time
+dimension. It has no impact on queries that directly reference specific time dimensions.
+
+</InfoBox>
+
 
 [ref-ref-cubes]: /product/data-modeling/reference/cube
 [ref-schema-ref-types-formats-measures-types]:
@@ -1263,3 +1335,5 @@ cubes:
 [ref-calendar-cubes]: /product/data-modeling/concepts/calendar-cubes
 [ref-switch-dimensions]: /product/data-modeling/reference/types-and-formats#switch
 [ref-data-masking]: /product/auth/data-access-policies#data-masking
+[ref-time-dimensions]: /product/data-modeling/reference/types-and-formats#time
+[ref-facade-dimensions]: /product/data-modeling/reference/dimensions#facade

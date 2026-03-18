@@ -891,6 +891,116 @@ cube(`fiscal_calendar`, {
 
 </CodeTabs>
 
+### `facade`
+
+The `facade` parameter allows you to define a generic time dimension that automatically
+maps to the correct underlying time column depending on which measure is being queried.
+This is useful when you have multiple measures in a cube that should be filtered by
+different time columns, but you want to present a single unified `date` dimension
+to the frontend.
+
+The `facade` parameter can only be used on [time dimensions][ref-time-dimensions].
+A cube can have at most one facade dimension.
+
+To use the facade dimension, you declare which time dimension each measure should use
+via the [`primaryTimeDimension`][ref-measure-primary-time-dimension] parameter on the measure.
+If a measure doesn't declare a `primaryTimeDimension`, it will use the facade dimension's
+own SQL expression.
+
+<CodeTabs>
+
+```javascript
+cube(`leads`, {
+  sql: `SELECT * FROM leads_table`,
+
+  dimensions: {
+    date: {
+      type: `time`,
+      sql: `${CUBE}.created_at`,
+      facade: true  // Generic facade dimension
+    },
+    createdAt: {
+      type: `time`,
+      sql: `${CUBE}.created_at`
+    },
+    closedAt: {
+      type: `time`,
+      sql: `${CUBE}.closed_at`
+    },
+  },
+
+  measures: {
+    newLeads: {
+      type: `count`
+      // Uses facade dimension's sql (created_at)
+    },
+    closedDeals: {
+      type: `count`,
+      primaryTimeDimension: (CUBE) => CUBE.closedAt  // Override with closed_at
+    },
+  },
+})
+```
+
+```yaml
+cubes:
+  - name: leads
+    sql: SELECT * FROM leads_table
+
+    dimensions:
+      - name: date
+        type: time
+        sql: "{CUBE}.created_at"
+        facade: true  # Generic facade dimension
+
+      - name: created_at
+        type: time
+        sql: "{CUBE}.created_at"
+
+      - name: closed_at
+        type: time
+        sql: "{CUBE}.closed_at"
+
+    measures:
+      - name: new_leads
+        type: count
+        # Uses facade dimension's sql (created_at)
+
+      - name: closed_deals
+        type: count
+        primary_time_dimension: "{CUBE}.closed_at"  # Override with closed_at
+```
+
+</CodeTabs>
+
+When you query the `date` dimension (the facade), Cube automatically rewrites the query
+to use the appropriate underlying time column for each measure:
+
+```json
+{
+  "measures": ["Leads.closedDeals"],
+  "timeDimensions": [
+    {
+      "dimension": "Leads.date",
+      "granularity": "month",
+      "dateRange": ["2024-01-01", "2024-12-31"]
+    }
+  ]
+}
+```
+
+The query above will be rewritten to use `closed_at` instead of `created_at` for filtering
+and grouping, because `closedDeals` declares `closed_at` as its `primaryTimeDimension`.
+
+<InfoBox>
+
+When multiple measures in a single query declare different `primaryTimeDimension` values,
+Cube will group by the facade dimension's SQL expression and apply measure-specific filters.
+This behavior is ideal for analytical queries where you need to analyze multiple metrics
+with different time semantics in a single request.
+
+</InfoBox>
+
 ### `time_shift`
 
 The `time_shift` parameter allows overriding the time shift behavior for time dimensions
@@ -1015,3 +1125,4 @@ cube(`fiscal_calendar`, {
 [ref-cube-calendar]: /product/data-modeling/reference/cube#calendar
 [ref-measure-time-shift]: /product/data-modeling/reference/measures#time_shift
 [ref-data-masking]: /product/auth/data-access-policies#data-masking
+[ref-measure-primary-time-dimension]: /product/data-modeling/reference/measures#primary_time_dimension

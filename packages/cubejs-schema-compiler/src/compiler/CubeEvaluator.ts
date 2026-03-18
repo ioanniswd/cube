@@ -548,24 +548,25 @@ export class CubeEvaluator extends CubeSymbols {
       const member = cube.measures[memberName];
       if (member.primaryTimeDimension && typeof member.primaryTimeDimension === 'function') {
         const resolved = this.evaluateReferences(cube.name, member.primaryTimeDimension);
-        cube.measures[memberName].primaryTimeDimensionReference = resolved;
+        const resolvedStr = typeof resolved === 'string' ? resolved : resolved.join('.');
+        cube.measures[memberName].primaryTimeDimensionReference = resolvedStr;
 
         // Validate that the resolved reference is a time dimension in the same cube
-        const [refCubeName, refDimName] = resolved.split('.');
+        const [refCubeName, refDimName] = resolvedStr.split('.');
         if (refCubeName !== cube.name) {
           errorReporter.error(
-            `Measure '${cube.name}.${memberName}' references primaryTimeDimension from a different cube: '${resolved}'. ` +
+            `Measure '${cube.name}.${memberName}' references primaryTimeDimension from a different cube: '${resolvedStr}'. ` +
             `primaryTimeDimension must reference a time dimension in the same cube.`
           );
         } else {
           const dimDef = cube.dimensions?.[refDimName];
           if (!dimDef) {
             errorReporter.error(
-              `Measure '${cube.name}.${memberName}' references undefined primaryTimeDimension: '${resolved}'`
+              `Measure '${cube.name}.${memberName}' references undefined primaryTimeDimension: '${resolvedStr}'`
             );
           } else if (dimDef.type !== 'time') {
             errorReporter.error(
-              `Measure '${cube.name}.${memberName}' references primaryTimeDimension '${resolved}' which is not a time dimension`
+              `Measure '${cube.name}.${memberName}' references primaryTimeDimension '${resolvedStr}' which is not a time dimension`
             );
           }
         }
